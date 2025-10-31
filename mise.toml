@@ -1,0 +1,66 @@
+[tools]
+python = "3.13.2"
+uv = "0.8.15"
+
+[settings]
+env_file = '.env'
+
+[tasks."app:generate-requirements.txt"]
+description = "Generate the requirements.txt file required for the docker image"
+run = "uv pip compile --output-file=./docker/requirements.txt pyproject.toml"
+
+[tasks."app:build-docker-image"]
+description = "Build the docker image on linux/amd64 platform"
+depends = ["app:generate-requirements.txt"]
+run = "docker buildx build --platform linux/amd64 -t leaderboard-app-wx:latest -f docker/dockerfile ."
+
+[tasks."app:run-docker"]
+description = "Run the leaderboard Docker container using environment variables from docker/.env"
+run = "docker run --platform linux/amd64 --env-file docker/.env -p 8080:8080 leaderboard-app-wx:latest"
+
+[tasks."ibmcloud:login"]
+description = "Run to the IBMCloud environment"
+run = "ibmcloud login --apikey $IBMCLOUD_API_KEY"
+
+[tasks."ibmcloud:target-resource-group"]
+description = "Set the resource group associated with the IBM Cloud account"
+depends = ["ibmcloud:login"]
+run = "ibmcloud target -g $RESOURCE_GROUP"
+
+[tasks."ibmcloud:install-cloud-databases-plugin"]
+description = "Install the required plugin for manage postgreSQL instances"
+run = "ibmcloud plugin install cloud-databases"
+
+[tasks."ibmcloud:create-postgreSQL-service-instance"]
+description = "Deploy a PostgreSQL service instance"
+depends = ["ibmcloud:install-cloud-databases-plugin"]
+run = "ibmcloud resource service-instance-create $POSTGRESQL_SERVICE_NAME databases-for-postgresql standard $IBMCLOUD_REGION --service-endpoints public -g $RESOURCE_GROUP"
+
+[tasks."ibmcloud:check-postgreSQL-service-instance-status"]
+description = "Wait for PostgreSQL instance provisioning to complete"
+run = "bash scripts/wait-for-postgres.sh"
+
+[tasks."ibmcloud:setup-admin-postgreSQL-password"]
+description = "Set up a new password for the postgreSQL instance"
+run = "ibmcloud cdb deployment-user-password $POSTGRESQL_SERVICE_NAME admin $POSTGRESQL_ADMIN_PASSWORD"
+
+[tasks."ibmcloud:print-postgreSQL-uri"]
+description = "Construct and print the PostgreSQL connection URI"
+run = """
+USERNAME=admin
+PASSWORD=$POSTGRESQL_ADMIN_PASSWORD
+HOST=$(ibmcloud cdb deployment-connections $POSTGRESQL_SERVICE_NAME --json | jq -r '.connection.postgres.hosts[0].hostname')
+PORT=$(ibmcloud cdb deployment-connections $POSTGRESQL_SERVICE_NAME --json | jq -r '.connection.postgres.hosts[0].port')
+DB_NAME=$(ibmcloud cdb deployment-connections $POSTGRESQL_SERVICE_NAME --json | jq -r '.connection.postgres.database')
+echo "DB_URL=postgresql://$USERNAME:$PASSWORD@$HOST:$PORT/$DB_NAME?sslmode=verify-full"
+"""
+
+[tasks."ibmcloud:deploy-postgreSQL"]
+description = "Full PostgreSQL deployment pipeline on IBM Cloud"
+depends = ["ibmcloud:target-resource-group"]
+run = [
+  {task = "ibmcloud:create-postgreSQL-service-instance"},
+  {task = "ibmcloud:check-postgreSQL-service-instance-status"},
+  {task = "ibmcloud:setup-admin-postgreSQL-password"},
+  {task = "ibmcloud:print-postgreSQL-uri"},
+]

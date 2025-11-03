@@ -25,7 +25,7 @@ Base = declarative_base()
 class Upload(Base):
     __tablename__ = "uploads"
     id = Column(Integer, primary_key=True)
-    data = Column(JSON, nullable=False)          # full uploaded JSON
+    data = Column(JSON, nullable=False)  # full uploaded JSON
     creator_user = Column(String(255), nullable=False)  # user who uploaded it
 
 
@@ -66,44 +66,6 @@ def reset_db():
     return jsonify({"message": "Database reset"}), 200
 
 
-@app.route("/uploads", methods=["POST"])
-def upload_json():
-    """Accepts any JSON payload that includes a 'creator_user' field."""
-    data = request.get_json()
-    if not data:
-        return jsonify({"error": "Invalid or empty JSON"}), 400
-
-    creator_user = data.get("creator_user")
-    if not creator_user:
-        return jsonify({"error": "Missing 'creator_user' field"}), 400
-
-    db = Session()
-    upload = Upload(data=data, creator_user=creator_user)
-    db.add(upload)
-    db.commit()
-    db.close()
-
-    return jsonify({"message": "JSON uploaded successfully"}), 201
-
-
-@app.route("/leaderboard", methods=["GET"])
-def leaderboard():
-    """Returns leaderboard data as JSON."""
-    db = Session()
-    results = (
-        db.query(Upload.creator_user, func.count(Upload.id).label("uploads"))
-        .group_by(Upload.creator_user)
-        .order_by(func.count(Upload.id).desc())
-        .all()
-    )
-    db.close()
-
-    leaderboard_data = [
-        {"creator_user": r[0], "uploads": r[1]} for r in results
-    ]
-    return jsonify(leaderboard_data), 200
-
-
 @app.route("/leaderboard_view", methods=["GET"])
 def leaderboard_view():
     """Renders an HTML leaderboard view."""
@@ -116,7 +78,9 @@ def leaderboard_view():
         .all()
     )
     db.close()
-    return render_template("leaderboard.html", uploads=uploads, leaderboard=leaderboard_data)
+    return render_template(
+        "leaderboard.html", uploads=uploads, leaderboard=leaderboard_data
+    )
 
 
 @app.route("/")

@@ -16,7 +16,7 @@ run = "docker buildx build --platform linux/amd64 -t leaderboard-app-wx:latest -
 
 [tasks."app:run-docker"]
 description = "Run the leaderboard Docker container using environment variables from docker/.env"
-run = "docker run --platform linux/amd64 --env-file docker/.env -p 8080:8080 leaderboard-app-wx:latest"
+run = "docker run --platform linux/amd64 --env-file docker/.env -p 8080:8080 -p 8000:8000 leaderboard-app-wx:latest"
 
 [tasks."ibmcloud:login"]
 description = "Run to the IBMCloud environment"

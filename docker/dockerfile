@@ -2,13 +2,16 @@ FROM python:3.12.3-slim
 
 WORKDIR /app
 
-COPY app.py /app/
+COPY app.py fastmcp_leaderboard_server.py /app/
 COPY templates/ /app/templates/
 COPY docker/requirements.txt /app/
 
-# Install dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt supervisor
 
-EXPOSE 8080
+RUN mkdir -p /etc/supervisor/conf.d
+COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
-CMD ["python", "app.py"]
+EXPOSE 8080 8000
+
+# Start both Flask + FastMCP together
+CMD ["supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]

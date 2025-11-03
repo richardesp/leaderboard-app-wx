@@ -51,12 +51,12 @@ mcp = FastMCP(name="leaderboard-fastmcp", version="1.0.0")
 # MCP Tools
 # --------------------
 @mcp.tool(
-    name="upload_json",
+    name="upload_data",
     description="Upload a fully customized JSON document. It requires a creator_user field",
     tags={"uploads", "json"},
     meta={"version": "1.0"},
 )
-def upload_json(creator_user: str, data: dict) -> dict:
+def upload_data(creator_user: str, data: dict) -> dict:
     """Store an uploaded JSON payload in the database."""
     ensure_db_ready()
 
@@ -79,12 +79,12 @@ def upload_json(creator_user: str, data: dict) -> dict:
 
 
 @mcp.tool(
-    name="get_leaderboard",
+    name="get_data",
     description="Return a leaderboard summary with each user's total number of uploads and their uploaded JSON data.",
     tags={"leaderboard", "stats", "uploads"},
     meta={"version": "1.1", "enhancement": "includes full uploaded JSON per user"},
 )
-def get_leaderboard() -> List[dict]:
+def get_data() -> List[dict]:
     """Aggregate uploads per user, including their uploaded JSON documents."""
     ensure_db_ready()
     db = Session()

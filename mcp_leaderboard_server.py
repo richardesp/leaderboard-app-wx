@@ -94,15 +94,6 @@ app.add_middleware(
 )
 
 
-# Wrap FastAPI with MCP layer and attach Basic Auth to all tools
-mcp = FastApiMCP(
-    app,
-    name="Leaderboard MCP",
-    auth_config=AuthConfig(dependencies=[Depends(verify_basic_auth)]),
-)
-mcp.mount()
-
-
 # =========================================================
 # MCP Tools (FastAPI endpoints)
 # =========================================================
@@ -165,6 +156,14 @@ async def get_data():
     finally:
         db.close()
 
+
+# Wrap FastAPI with MCP layer and attach Basic Auth to all tools
+mcp = FastApiMCP(
+    app,
+    name="Leaderboard MCP",
+    auth_config=AuthConfig(dependencies=[Depends(verify_basic_auth)]),
+)
+mcp.mount()
 
 # =========================================================
 # Run Server

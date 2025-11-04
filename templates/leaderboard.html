@@ -37,6 +37,11 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
+
+    .timestamp {
+      font-size: 0.85rem;
+      color: #6c757d;
+    }
   </style>
 </head>
 <body class="bg-light text-dark">
@@ -47,11 +52,12 @@
   {% if uploads %}
     <!-- Leaderboard Section -->
     <div class="mb-5 leaderboard p-4 rounded shadow-sm">
-      <h3 class="text-warning">🏆 Top Uploaders</h3>
+      <h3 class="text-warning">🏆 Top Uploaders (First to Upload)</h3>
       <ol class="mb-0">
-        {% for user, count in leaderboard %}
+        {% for user, first_upload in leaderboard %}
           <li>
-            <strong>{{ user or "Anonymous" }}</strong> – {{ count }} uploads
+            <strong>{{ user or "Anonymous" }}</strong>
+            – first upload on {{ first_upload.strftime("%Y-%m-%d %H:%M:%S") }}
             {% if loop.index == 1 %}<span class="winner-badge">🥇</span>{% endif %}
             {% if loop.index == 2 %}🥈{% endif %}
             {% if loop.index == 3 %}🥉{% endif %}
@@ -79,6 +85,11 @@
               <h6 class="card-subtitle mt-2 mb-2 text-muted">
                 Uploaded by {{ upload.creator_user }}
               </h6>
+            {% endif %}
+            {% if upload.created_at %}
+              <p class="timestamp mb-2">
+                ⏰ Uploaded at {{ upload.created_at.strftime("%Y-%m-%d %H:%M:%S") }}
+              </p>
             {% endif %}
             <p class="card-text mb-2"><strong>Data:</strong></p>
             <pre class="json-data">{{ upload.data | tojson(indent=2) }}</pre>

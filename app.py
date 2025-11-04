@@ -1,8 +1,9 @@
 from flask import Flask, request, render_template, jsonify, Response
-from sqlalchemy import create_engine, Column, Integer, String, JSON, func
+from sqlalchemy import create_engine, Column, Integer, String, JSON, func, DateTime
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from functools import wraps
+from datetime import datetime
 import os
 
 app = Flask(__name__)
@@ -27,6 +28,9 @@ class Upload(Base):
     id = Column(Integer, primary_key=True)
     data = Column(JSON, nullable=False)  # full uploaded JSON
     creator_user = Column(String(255), nullable=False)  # user who uploaded it
+    created_at = Column(
+        DateTime(timezone=True), server_default=func.now()
+    )  # timestamp when created
 
 
 # --------------------
@@ -66,18 +70,26 @@ def reset_db():
     return jsonify({"message": "Database reset"}), 200
 
 
+# --------------------
+# Uploads View
+# --------------------
 @app.route("/leaderboard_view", methods=["GET"])
 def leaderboard_view():
-    """Renders an HTML leaderboard view."""
+    """Renders an HTML leaderboard view, sorted by first upload timestamp."""
     db = Session()
-    uploads = db.query(Upload).all()
+
+    # All uploads sorted by creation time (oldest first)
+    uploads = db.query(Upload).order_by(Upload.created_at.asc()).all()
+
     leaderboard_data = (
-        db.query(Upload.creator_user, func.count(Upload.id).label("uploads"))
+        db.query(Upload.creator_user, func.min(Upload.created_at).label("first_upload"))
         .group_by(Upload.creator_user)
-        .order_by(func.count(Upload.id).desc())
+        .order_by(func.min(Upload.created_at).asc())
         .all()
     )
+
     db.close()
+
     return render_template(
         "leaderboard.html", uploads=uploads, leaderboard=leaderboard_data
     )

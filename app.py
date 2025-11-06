@@ -97,7 +97,7 @@ def leaderboard_view():
 
 @app.route("/")
 def home():
-    return "Generic JSON Upload API with Leaderboard is running!"
+    return "The Leaderboard is running!"
 
 
 if __name__ == "__main__":

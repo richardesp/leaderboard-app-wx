@@ -27,24 +27,24 @@ description = "Set the resource group associated with the IBM Cloud account"
 depends = ["ibmcloud:login"]
 run = "ibmcloud target -g $RESOURCE_GROUP"
 
-[tasks."ibmcloud:install-cloud-databases-plugin"]
+[tasks."ibmcloud:db:install-cloud-databases-plugin"]
 description = "Install the required plugin for manage postgreSQL instances"
 run = "ibmcloud plugin install cloud-databases"
 
-[tasks."ibmcloud:create-postgreSQL-service-instance"]
+[tasks."ibmcloud:db:create-postgreSQL-service-instance"]
 description = "Deploy a PostgreSQL service instance"
 depends = ["ibmcloud:install-cloud-databases-plugin"]
 run = "ibmcloud resource service-instance-create $POSTGRESQL_SERVICE_NAME databases-for-postgresql standard $IBMCLOUD_REGION --service-endpoints public -g $RESOURCE_GROUP"
 
-[tasks."ibmcloud:check-postgreSQL-service-instance-status"]
+[tasks."ibmcloud:db:check-postgreSQL-service-instance-status"]
 description = "Wait for PostgreSQL instance provisioning to complete"
 run = "bash scripts/wait-for-postgres.sh"
 
-[tasks."ibmcloud:setup-admin-postgreSQL-password"]
+[tasks."ibmcloud:db:setup-admin-postgreSQL-password"]
 description = "Set up a new password for the postgreSQL instance"
 run = "ibmcloud cdb deployment-user-password $POSTGRESQL_SERVICE_NAME admin $POSTGRESQL_ADMIN_PASSWORD"
 
-[tasks."ibmcloud:print-postgreSQL-uri"]
+[tasks."ibmcloud:db:print-postgreSQL-uri"]
 description = "Construct and print the PostgreSQL connection URI"
 run = """
 USERNAME=admin
@@ -55,12 +55,87 @@ DB_NAME=$(ibmcloud cdb deployment-connections $POSTGRESQL_SERVICE_NAME --json | 
 echo "DB_URL=postgresql://$USERNAME:$PASSWORD@$HOST:$PORT/$DB_NAME?sslmode=verify-full"
 """
 
-[tasks."ibmcloud:deploy-postgreSQL"]
+[tasks."ibmcloud:db:deploy-postgreSQL"]
 description = "Full PostgreSQL deployment pipeline on IBM Cloud"
 depends = ["ibmcloud:target-resource-group"]
 run = [
-  {task = "ibmcloud:create-postgreSQL-service-instance"},
-  {task = "ibmcloud:check-postgreSQL-service-instance-status"},
-  {task = "ibmcloud:setup-admin-postgreSQL-password"},
-  {task = "ibmcloud:print-postgreSQL-uri"},
+  { task = "ibmcloud:create-postgreSQL-service-instance" },
+  { task = "ibmcloud:check-postgreSQL-service-instance-status" },
+  { task = "ibmcloud:setup-admin-postgreSQL-password" },
+  { task = "ibmcloud:print-postgreSQL-uri" },
+]
+
+[tasks."ibmcloud:ce:create-project"]
+description = "Create the code engine project"
+run = "ibmcloud ce project create --name $CODE_ENGINE_PROJECT_NAME"
+
+[tasks."ibmcloud:ce:select-project"]
+description = "Select the current project as default one for the CLI"
+run = "ibmcloud ce project select -n $CODE_ENGINE_PROJECT_NAME"
+
+[tasks."ibmcloud:ce:login-icr"]
+description = "Log the local docker client in to the IBM Cloud Container Registry"
+run = "docker login $CONTAINER_REGISTRY -u iamapikey -p $IBMCLOUD_API_KEY"
+
+[tasks."ibmcloud:ce:build-remote-image"]
+description = "Build the image to upload it to the container registry on IBM Cloud"
+depends = ["app:generate-requirements.txt"]
+run = "docker buildx build --platform linux/amd64 -t $CONTAINER_REGISTRY/$CONTAINER_REGISTRY_NAMESPACE/leaderboard-app-wx:latest -f docker/dockerfile .; docker push $CONTAINER_REGISTRY/$CONTAINER_REGISTRY_NAMESPACE/leaderboard-app-wx:latest"
+
+[tasks."ibmcloud:ce:registry-create"]
+description = "Create the registry where store the IAM Api Key"
+run = "ibmcloud ce registry create --name icr-us --server us.icr.io --username iamapikey --password $IBMCLOUD_API_KEY"
+
+[tasks."ibmcloud:ce:create-env-app-secrets"]
+description = "Create the generic secret from ./docker.env for the code engine app"
+run = "ibmcloud ce secret create --name $CODE_ENGINE_ENV_SECRET_NAME --from-env-file ./docker/.env"
+
+[tasks."ibmcloud:ce:create-app"]
+description = "Deploy the built image from us.icr.io into Code Engine"
+run = """
+echo "Creating FLASK application..."
+ibmcloud ce application create \
+  --name $CODE_ENGINE_FLASK_NAME \
+  --image $CONTAINER_REGISTRY/$CONTAINER_REGISTRY_NAMESPACE/leaderboard-app-wx:latest \
+  --port 8080 \
+  --env-from-secret $CODE_ENGINE_ENV_SECRET_NAME \
+  --registry-secret icr-us \
+  --cpu 0.125 \
+  --memory 0.25G \
+  --min-scale 1 \
+  --max-scale 3
+
+echo "Creating FASTMCP application..."
+ibmcloud ce application create \
+  --name $CODE_ENGINE_FASTMCP_NAME \
+  --image $CONTAINER_REGISTRY/$CONTAINER_REGISTRY_NAMESPACE/leaderboard-app-wx:latest \
+  --port 8000 \
+  --env-from-secret $CODE_ENGINE_ENV_SECRET_NAME \
+  --registry-secret icr-us \
+  --cpu 0.125 \
+  --memory 0.25G \
+  --min-scale 1 \
+  --max-scale 3
+"""
+
+[tasks."ibmcloud:ce:check-app-flask-log"]
+description = "Check the current logs from the application deployed on code engine"
+run = "ibmcloud ce application logs -f -n $CODE_ENGINE_FLASK_NAME"
+
+
+[tasks."ibmcloud:ce:check-app-fastmcp-log"]
+description = "Check the current logs from the application deployed on code engine"
+run = "ibmcloud ce application logs -f -n $CODE_ENGINE_FASTMCP_NAME"
+
+[tasks."ibmcloud:ce:deploy-code-engine-app"]
+description = "Full Flask and FastMCP apps deployment pipeline on IBM Cloud"
+depends = ["ibmcloud:target-resource-group"]
+run = [
+  { task = "ibmcloud:ce:create-project" },
+  { task = "ibmcloud:ce:select-project" },
+  { task = "ibmcloud:ce:login-icr" },
+  { task = "ibmcloud:ce:build-remote-image" },
+  { task = "ibmcloud:ce:registry-create" },
+  { task = "ibmcloud:ce:create-env-app-secrets" },
+  { task = "ibmcloud:ce:create-app" },
 ]

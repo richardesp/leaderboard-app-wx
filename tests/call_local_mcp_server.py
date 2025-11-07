@@ -2,7 +2,7 @@ import asyncio
 from fastmcp import Client
 
 # MCP server URL — update if needed
-MCP_URL = "http://localhost:8000/mcp"
+MCP_URL = input("Introduce the MCP server URL (appending /mcp): ")
 
 
 async def main():
@@ -41,9 +41,11 @@ async def main():
         # Optionally call a specific tool
         # -------------------------------------------------
         print("⚙️ Calling tool: upload_data\n")
-        result = await client.call_tool("upload_data", {"creator_user": "alice", "data": {"adios": "mundo"}})
+        result = await client.call_tool(
+            "upload_data", {"creator_user": "alice", "data": {"adios": "mundo"}}
+        )
         print("Result:\n", result)
-        
+
         print("⚙️ Calling tool: get_data\n")
         result = await client.call_tool("get_data", {})
         print("Result:\n", result)
